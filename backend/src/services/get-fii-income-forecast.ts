@@ -169,11 +169,22 @@ export class GetFiiIncomeForecastService {
       const position = byTicker.get(result.ticker)
       if (!position) continue
 
+      // Cotas que o usuário já possuía na data-com: só esses proventos
+      // renderam de fato para ele.
+      const ownedQuantityAt = (exDate: string) =>
+        position.lots.reduce(
+          (sum, lot) => (lot.purchaseDate <= exDate ? sum + lot.quantity : sum),
+          0
+        )
+
+      // O total é sempre pelas cotas da data-com, nunca pela posição atual:
+      // um lote comprado depois não rendeu naquele provento. Para um provento
+      // futuro os dois coincidem, já que toda compra é anterior à data-com.
       const toPayment = (dividend: FiiDividend): FiiPayment => ({
         ex_date: dividend.exDate,
         payment_date: dividend.paymentDate,
         value_per_share: dividend.value,
-        total: round2(dividend.value * position.quantity),
+        total: round2(dividend.value * ownedQuantityAt(dividend.exDate)),
         type: dividend.type,
       })
 
@@ -191,14 +202,6 @@ export class GetFiiIncomeForecastService {
 
       const lastPayment = paid[0] ? toPayment(paid[0]) : null
       const nextPayment = upcoming[0] ? toPayment(upcoming[0]) : null
-
-      // Cotas que o usuário já possuía na data-com: só esses proventos
-      // renderam de fato para ele.
-      const ownedQuantityAt = (exDate: string) =>
-        position.lots.reduce(
-          (sum, lot) => (lot.purchaseDate <= exDate ? sum + lot.quantity : sum),
-          0
-        )
 
       const firstPurchaseDate =
         position.lots.map((lot) => lot.purchaseDate).sort()[0] ?? null
