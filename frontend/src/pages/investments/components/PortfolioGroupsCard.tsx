@@ -15,6 +15,7 @@ import {
 } from "../types";
 import type { PortfolioGroup } from "../hooks/usePortfolioMetrics";
 import { useDeleteInvestmentMutation } from "../hooks/useInvestments";
+import { useFiiReceived } from "../hooks/useFiiReceived";
 
 interface PortfolioGroupsCardProps {
   groups: PortfolioGroup[];
@@ -36,6 +37,8 @@ export function PortfolioGroupsCard({
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const deleteMutation = useDeleteInvestmentMutation();
+  const hasFii = groups.some((group) => group.type === "FII");
+  const fiiReceived = useFiiReceived(hasFii);
 
   if (groups.length === 0) return null;
 
@@ -70,6 +73,20 @@ export function PortfolioGroupsCard({
               ? (periodReturnValue / group.periodStart) * 100
               : 0;
 
+          // FII: proventos recebidos desde a compra (estimados pela data-com)
+          // e o retorno total = variação da cota + proventos.
+          const ticker = group.investments[0]?.ticker?.toUpperCase();
+          const received =
+            group.type === "FII" && ticker && fiiReceived.isReady
+              ? (fiiReceived.byTicker[ticker] ?? 0)
+              : null;
+          const totalReturn =
+            received != null ? group.totalGross - group.totalAmount + received : 0;
+          const totalReturnPct =
+            received != null && group.totalAmount > 0
+              ? (totalReturn / group.totalAmount) * 100
+              : 0;
+
           return (
             <div key={group.key} className="border rounded-lg overflow-hidden">
               <div
@@ -98,7 +115,9 @@ export function PortfolioGroupsCard({
                     ({count} {count === 1 ? "aplicação" : "aplicações"})
                   </span>
                 </div>
-                <div className="grid grid-cols-4 gap-4 text-sm text-right">
+                <div
+                  className={`grid ${group.type === "FII" ? "grid-cols-5" : "grid-cols-4"} gap-4 text-sm text-right`}
+                >
                   <div>
                     <span className="text-muted-foreground text-xs block">Aplicado</span>
                     <span className="font-semibold">{formatCurrency(group.totalAmount)}</span>
@@ -129,6 +148,28 @@ export function PortfolioGroupsCard({
                       <span className="font-semibold text-muted-foreground">—</span>
                     )}
                   </div>
+                  {group.type === "FII" && (
+                    <div title="Estimado pela data de compra de cada lote × data-com de cada provento">
+                      <span className="text-muted-foreground text-xs block">
+                        Proventos recebidos
+                      </span>
+                      {received != null ? (
+                        <>
+                          <span className="font-semibold text-[color:var(--success)]">
+                            +{formatCurrency(received)}
+                          </span>
+                          <span
+                            className={`text-xs block ${totalReturn >= 0 ? "text-[color:var(--success)]" : "text-destructive"}`}
+                          >
+                            total {totalReturn >= 0 ? "+" : ""}
+                            {formatCurrency(totalReturn)} ({totalReturnPct.toFixed(1)}%)
+                          </span>
+                        </>
+                      ) : (
+                        <span className="font-semibold text-muted-foreground">—</span>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
 

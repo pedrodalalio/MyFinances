@@ -7,6 +7,7 @@ import {
   getInvestmentTypeLabel,
   type Investment,
 } from "../types";
+import { useFiiReceived } from "../hooks/useFiiReceived";
 
 interface YieldTickerGroupProps {
   typeKey: string;
@@ -26,6 +27,7 @@ export function YieldTickerGroup({
   etfPrices,
   onPriceChange,
 }: YieldTickerGroupProps) {
+  const fiiReceived = useFiiReceived(typeKey === "FII");
   const groupInvestments = investments.filter(
     (inv) => inv.investment_type === typeKey && inv.ticker,
   );
@@ -51,6 +53,13 @@ export function YieldTickerGroup({
           0,
         );
         const rendimentoDesdeUltima = valorAtual - previousGrossTotal;
+        // FII: proventos já recebidos (estimados pela data-com) entram no
+        // retorno total; sem eles o FII parece pior do que é.
+        const proventos =
+          typeKey === "FII" && fiiReceived.isReady
+            ? (fiiReceived.byTicker[ticker.toUpperCase()] ?? 0)
+            : null;
+        const rendimentoComProventos = proventos != null ? rendimento + proventos : 0;
 
         return (
           <div key={ticker} className="border rounded-lg p-4 space-y-3">
@@ -113,6 +122,25 @@ export function YieldTickerGroup({
                     {((rendimento / totalInvestido) * 100).toFixed(2)}%)
                   </span>
                 </div>
+                {proventos != null && (
+                  <>
+                    <div className="flex justify-between">
+                      <span>Proventos recebidos (estimado):</span>
+                      <span className="font-medium text-[color:var(--success)]">
+                        +{formatCurrency(proventos)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Rendimento c/ proventos:</span>
+                      <span
+                        className={`font-medium ${rendimentoComProventos >= 0 ? "text-[color:var(--success)]" : "text-destructive"}`}
+                      >
+                        {formatCurrency(rendimentoComProventos)} (
+                        {((rendimentoComProventos / totalInvestido) * 100).toFixed(2)}%)
+                      </span>
+                    </div>
+                  </>
+                )}
                 <div className="flex justify-between">
                   <span>Rendimento desde última atualização:</span>
                   <span
