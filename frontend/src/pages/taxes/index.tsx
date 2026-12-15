@@ -263,7 +263,7 @@ const TaxesPage = () => {
 
     form.reset({
       description: "",
-      amount: tax.amount.toFixed(2),
+      amount: Number(tax.amount).toFixed(2),
       tax_type: tax.tax_type,
       frequency: tax.frequency,
       payment_method: tax.payment_method,
@@ -334,7 +334,7 @@ const TaxesPage = () => {
     return paymentMethod ? paymentMethod.label : method;
   };
 
-  const totalTaxes = taxes.reduce((sum, tax) => sum + tax.amount, 0);
+  const totalTaxes = taxes.reduce((sum, tax) => sum + Number(tax.amount), 0);
 
   return (
     <div className="space-y-6">

@@ -20,7 +20,9 @@ export async function getByMonth(request: FastifyRequest, reply: FastifyReply) {
     year
   })
 
+  // amount é Decimal no banco e iria como string no JSON ("150.00"); o
+  // front somava como texto e o total virava NaN
   return reply.status(200).send({
-    taxes
+    taxes: taxes.map((tax) => ({ ...tax, amount: Number(tax.amount) })),
   })
 }
