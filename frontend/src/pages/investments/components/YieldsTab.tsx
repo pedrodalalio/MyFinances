@@ -20,6 +20,7 @@ import { YieldTickerGroup } from "./YieldTickerGroup";
 import { YieldTreasuryGroups } from "./YieldTreasuryGroups";
 import { YieldOtherInvestments } from "./YieldOtherInvestments";
 import { YieldSummaryDialog } from "./YieldSummaryDialog";
+import { XpCreateDialog } from "./XpCreateDialog";
 
 const TICKER_GROUPS = [
   { typeKey: "STOCKS", heading: "Ações" },
@@ -60,6 +61,8 @@ export function YieldsTab() {
     handleEtfPriceChange,
     handleFetchQuotes,
     handleImportStatement,
+    xpImport,
+    closeXpImport,
     computeYieldChanges,
     saveYields,
   } = useYieldEditor(yieldInvestments);
@@ -185,6 +188,8 @@ export function YieldsTab() {
             <strong>Modelo CSV</strong> (ou <strong>Modelo PDF</strong>, se for gerar o arquivo
             a partir dos prints do banco) para começar. O casamento é feito pela data de
             aplicação (e pelo valor aplicado, quando informado). Confira e clique em Salvar.
+            A <strong>posição detalhada da XP</strong> (.xlsx) também é aceita: atualiza o que
+            já está cadastrado e lista o que falta para você cadastrar de uma vez.
           </p>
         </CardHeader>
         <CardContent>
@@ -242,6 +247,12 @@ export function YieldsTab() {
           )}
         </CardContent>
       </Card>
+
+      <XpCreateDialog
+        items={xpImport.items}
+        positionDate={xpImport.positionDate}
+        onClose={closeXpImport}
+      />
 
       {/* Modal de Resumo de Mudanças nos Rendimentos */}
       <YieldSummaryDialog

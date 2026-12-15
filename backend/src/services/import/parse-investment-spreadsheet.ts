@@ -5,7 +5,7 @@ import type { ParsedInvestmentHolding } from "./parse-investment-statement"
 // Valor de célula que o leitor de planilha pode devolver: texto, número, data
 // ou vazio. Fórmulas/rich text são normalizados para primitivo antes de chegar
 // aqui (ver cellToPrimitive).
-type Cell = string | number | Date | null
+export type Cell = string | number | Date | null
 
 // Campos que sabemos extrair de cada linha. Só data + aplicado + (bruto OU
 // líquido) são obrigatórios para casar/atualizar um investimento.
@@ -13,7 +13,7 @@ type Field = "purchaseDate" | "applied" | "gross" | "net" | "rate" | "name"
 
 // Normaliza cabeçalho: minúsculas, sem acento, só letras/números e espaços.
 // "Data de Aplicação" -> "data de aplicacao"; "V. Bruto (R$)" -> "v bruto r".
-function normalizeHeader(raw: unknown): string {
+export function normalizeHeader(raw: unknown): string {
   return String(raw ?? "")
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -39,7 +39,7 @@ function classifyHeader(h: string): Field | null {
 
 // Converte "1.234,56" (BR) ou "1,234.56" (US) ou "1234.56"/"1234,56" em número.
 // Aceita "R$", espaços e sinal. Retorna null quando não há número.
-function parseAmount(value: Cell): number | null {
+export function parseAmount(value: Cell): number | null {
   if (typeof value === "number") return isFinite(value) ? value : null
   if (value == null) return null
   let s = String(value).trim()
@@ -68,7 +68,7 @@ function parseAmount(value: Cell): number | null {
 
 // Converte a célula de data em Date (meio-dia UTC). Aceita Date já pronto (do
 // xlsx), "dd/mm/aaaa", "dd-mm-aaaa" e ISO "aaaa-mm-dd".
-function parseCellDate(value: Cell): Date | null {
+export function parseCellDate(value: Cell): Date | null {
   if (value instanceof Date && !isNaN(value.getTime())) {
     return dateOnlyUTC(
       value.getUTCFullYear(),
@@ -180,8 +180,8 @@ function cellToPrimitive(value: unknown): Cell {
   return value as Cell
 }
 
-// Faz o parse de uma planilha .xlsx (primeira aba) em títulos.
-async function parseXlsx(buffer: Buffer): Promise<ParsedInvestmentHolding[]> {
+// Lê a primeira aba de um .xlsx como matriz de células primitivas.
+export async function readXlsxRows(buffer: Buffer): Promise<Cell[][]> {
   const wb = new ExcelJS.Workbook()
   await wb.xlsx.load(buffer)
   const ws = wb.worksheets[0]
@@ -193,7 +193,12 @@ async function parseXlsx(buffer: Buffer): Promise<ParsedInvestmentHolding[]> {
     const values = (row.values as unknown[]) ?? []
     rows.push(values.slice(1).map(cellToPrimitive))
   })
-  return buildHoldings(rows)
+  return rows
+}
+
+// Faz o parse de uma planilha .xlsx (primeira aba) em títulos.
+async function parseXlsx(buffer: Buffer): Promise<ParsedInvestmentHolding[]> {
+  return buildHoldings(await readXlsxRows(buffer))
 }
 
 // Detecta o separador do CSV (; , ou tab) contando ocorrências fora de aspas,

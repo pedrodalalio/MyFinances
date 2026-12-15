@@ -4,7 +4,12 @@ import {
   parseInvestmentStatementPDF,
   type ParsedInvestmentHolding,
 } from "@/services/import/parse-investment-statement"
-import { parseInvestmentSpreadsheet } from "@/services/import/parse-investment-spreadsheet"
+import {
+  parseInvestmentSpreadsheet,
+  readXlsxRows,
+} from "@/services/import/parse-investment-spreadsheet"
+import { isXpPosition, parseXpPosition } from "@/services/import/parse-xp-position"
+import { buildXpImportPlan } from "@/services/import/xp-import-plan"
 import { matchInvestmentHoldings } from "@/services/import/match-investment-holdings"
 import { PrismaInvestmentRepository } from "@/repositories/prisma/prisma-investment-repository"
 
@@ -36,6 +41,33 @@ export async function importStatement(
   }
 
   const buffer = await file.toBuffer()
+
+  // Posição detalhada da XP (.xlsx): relatório com vários blocos de ativos.
+  // Atualiza o que já existe e devolve o que falta cadastrar.
+  if (fileName.endsWith(".xlsx")) {
+    const rows = await readXlsxRows(buffer)
+    if (isXpPosition(rows)) {
+      const position = parseXpPosition(rows)
+      if (position.assets.length === 0) {
+        return reply.status(400).send({
+          message: "Não encontrei ativos na planilha da XP. Exporte a \"Posição detalhada\" em Excel.",
+        })
+      }
+      const investments = await new PrismaInvestmentRepository().findAllPortfolioByUser(
+        request.user.sub,
+      )
+      const plan = buildXpImportPlan(position, investments)
+      return reply.status(200).send({
+        source: "xp",
+        fileName: file.filename,
+        totalRows: position.assets.length,
+        ...plan,
+        unmatched: [],
+        requestedAt: new Date().toISOString(),
+      })
+    }
+  }
+
   const holdings = isPdf
     ? await parseInvestmentStatementPDF(buffer)
     : await parseInvestmentSpreadsheet(buffer, fileName)

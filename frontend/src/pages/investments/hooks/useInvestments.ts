@@ -59,7 +59,7 @@ export function useCdiComparisonQuery(filter: string) {
 // Invalida tudo que uma escrita em investimentos afeta: o histórico de
 // snapshots, a comparação com CDI e os dados financeiros (saldo, portfólio
 // e badge de vencidos).
-function useInvalidateInvestments() {
+export function useInvalidateInvestments() {
   const queryClient = useQueryClient();
   return () => {
     queryClient.invalidateQueries({ queryKey: queryKeys.investmentHistory });

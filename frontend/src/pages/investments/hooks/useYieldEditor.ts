@@ -9,6 +9,7 @@ import {
   type YieldChange,
 } from "../types";
 import { useSaveYieldsMutation, type YieldSaveRequest } from "./useInvestments";
+import type { XpToCreate } from "../components/XpCreateDialog";
 
 // Estado de edição da aba Rendimentos: campos de bruto/líquido por
 // investimento, preços por cota (ETF/FII), cotações via BRAPI, importação de
@@ -18,6 +19,11 @@ export function useYieldEditor(yieldInvestments: Investment[]) {
   const [etfPrices, setEtfPrices] = useState<Record<string, string>>({});
   const [fetchingQuotes, setFetchingQuotes] = useState(false);
   const [importingStatement, setImportingStatement] = useState(false);
+  // Posição da XP: ativos que ainda não existem no app, para cadastrar
+  const [xpImport, setXpImport] = useState<{ items: XpToCreate[]; positionDate: string | null }>({
+    items: [],
+    positionDate: null,
+  });
   const saveMutation = useSaveYieldsMutation();
 
   // Reinicializa os campos quando a lista de investimentos muda (novo fetch)
@@ -143,6 +149,11 @@ export function useYieldEditor(yieldInvestments: Investment[]) {
       }> = response.data.matched ?? [];
       const unmatched: Array<unknown> = response.data.unmatched ?? [];
 
+      if (response.data.source === "xp") {
+        applyXpImport(response.data, matched);
+        return;
+      }
+
       if (matched.length > 0) {
         setYieldUpdates((prev) => {
           const next = { ...prev };
@@ -177,6 +188,54 @@ export function useYieldEditor(yieldInvestments: Investment[]) {
       setImportingStatement(false);
     }
   };
+
+  // Posição detalhada da XP: preenche bruto/líquido dos que já existem, os
+  // preços de ações/FIIs pelo ticker e abre a lista do que falta cadastrar
+  const applyXpImport = (
+    data: {
+      positionDate: string | null;
+      priceUpdates?: Array<{ ticker: string; price: number }>;
+      toCreate?: XpToCreate[];
+    },
+    matched: Array<{ investmentId: string; newGross: number; newNet: number }>,
+  ) => {
+    const priceUpdates = data.priceUpdates ?? [];
+    const toCreate = data.toCreate ?? [];
+
+    if (matched.length > 0) {
+      setYieldUpdates((prev) => {
+        const next = { ...prev };
+        for (const m of matched) {
+          next[m.investmentId] = {
+            gross_yield: m.newGross.toFixed(2),
+            net_value: m.newNet.toFixed(2),
+          };
+        }
+        return next;
+      });
+    }
+    if (priceUpdates.length > 0) {
+      setEtfPrices((prev) => {
+        const next = { ...prev };
+        for (const p of priceUpdates) next[p.ticker] = p.price.toFixed(2);
+        return next;
+      });
+    }
+
+    const updated = matched.length + priceUpdates.length;
+    if (updated > 0) {
+      toast.success(
+        `${updated} investimento(s) atualizado(s) pela planilha da XP. Confira e clique em Salvar.`,
+      );
+    }
+    if (toCreate.length > 0) {
+      setXpImport({ items: toCreate, positionDate: data.positionDate });
+    } else if (updated === 0) {
+      toast.info("A planilha da XP não tem ativos para atualizar ou cadastrar.");
+    }
+  };
+
+  const closeXpImport = () => setXpImport({ items: [], positionDate: null });
 
   // Calcula o diff entre os valores atuais e os digitados (para o resumo)
   const computeYieldChanges = (): YieldChange[] => {
@@ -280,6 +339,8 @@ export function useYieldEditor(yieldInvestments: Investment[]) {
     handleEtfPriceChange,
     handleFetchQuotes,
     handleImportStatement,
+    xpImport,
+    closeXpImport,
     computeYieldChanges,
     saveYields,
   };
