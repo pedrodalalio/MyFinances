@@ -20,6 +20,16 @@ import { invalidateFinancialData, queryKeys } from "@/lib/query";
 import QueryError from "@/components/QueryError";
 
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { PageHeader } from "@/components/PageHeader";
 import {
   Card,
@@ -400,9 +410,19 @@ const ImportsPage = () => {
     },
     onSuccess: (data) => {
       const c = data.counts;
-      alert(
-        `Importação confirmada!\n\nGastos: ${c.expenses}\nEntradas: ${c.incomes}\nInvestimentos: ${c.investments}\nImpostos: ${c.taxes}\nIgnorados: ${c.ignored}${c.grouped_transactions > 0 ? `\nTransações agrupadas: ${c.grouped_transactions}` : ''}`,
-      );
+      const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+      const parts = [
+        c.expenses > 0 && plural(c.expenses, "gasto", "gastos"),
+        c.incomes > 0 && plural(c.incomes, "entrada", "entradas"),
+        c.investments > 0 && plural(c.investments, "investimento", "investimentos"),
+        c.taxes > 0 && plural(c.taxes, "imposto", "impostos"),
+        c.ignored > 0 && plural(c.ignored, "ignorada", "ignoradas"),
+        c.grouped_transactions > 0 &&
+          plural(c.grouped_transactions, "transação agrupada", "transações agrupadas"),
+      ].filter(Boolean);
+      toast.success("Importação confirmada", {
+        description: parts.length > 0 ? parts.join(" · ") : "Nenhum lançamento novo.",
+      });
       setIsDetailOpen(false);
       setSelectedImport(null);
       queryClient.invalidateQueries({ queryKey: queryKeys.imports });
@@ -435,10 +455,7 @@ const ImportsPage = () => {
     },
   });
 
-  const deleteImport = (importId: string) => {
-    if (!confirm("Tem certeza que deseja excluir esta importação?")) return;
-    deleteImportMutation.mutate(importId);
-  };
+  const [deletingImport, setDeletingImport] = useState<ImportRecord | null>(null);
 
   // Resumo das transações da importação selecionada
   const summary = selectedImport?.transactions
@@ -567,7 +584,7 @@ const ImportsPage = () => {
                       <Button
                         variant="ghost"
                         size="icon"
-                        onClick={() => deleteImport(imp.id)}
+                        onClick={() => setDeletingImport(imp)}
                         className="text-destructive hover:text-destructive"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -952,6 +969,31 @@ const ImportsPage = () => {
           onLinked={handlePaymentsLinked}
         />
       )}
+
+      <AlertDialog
+        open={!!deletingImport}
+        onOpenChange={(open) => !open && setDeletingImport(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir importação?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {`"${deletingImport?.file_name}" e as transações dela serão excluídas. Nada que já foi lançado é afetado.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (deletingImport) deleteImportMutation.mutate(deletingImport.id);
+                setDeletingImport(null);
+              }}
+            >
+              Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
