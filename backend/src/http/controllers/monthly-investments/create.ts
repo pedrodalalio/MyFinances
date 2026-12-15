@@ -1,6 +1,7 @@
 import { parseDateOnly } from "@/utils/date"
 import { FastifyRequest, FastifyReply } from 'fastify'
 import { z } from 'zod'
+import { INVESTMENT_TYPE_CODES } from '@/utils/investment-types'
 import { makeCreateInvestmentService } from '@/services/factories/make-create-investment-service'
 
 export async function create(request: FastifyRequest, reply: FastifyReply) {
@@ -10,7 +11,7 @@ export async function create(request: FastifyRequest, reply: FastifyReply) {
     amount: z.number().positive(),
     net_value: z.number().optional(),
     gross_yield: z.number().optional(),
-    investment_type: z.enum(['STOCKS', 'FUNDS', 'CRYPTO', 'SAVINGS', 'CDB', 'LCI_LCA', 'DEBENTURES', 'TREASURY', 'ETF', 'FII', 'OTHER']),
+    investment_type: z.enum(INVESTMENT_TYPE_CODES),
     category: z.string().optional(),
     date: z.string().optional().transform((str) => str && str.length > 0 ? parseDateOnly(str) : undefined),
     purchase_date: z.string().optional().transform((str) => str && str.length > 0 ? parseDateOnly(str) : undefined),

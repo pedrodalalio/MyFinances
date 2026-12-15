@@ -1,7 +1,7 @@
 import { useMemo } from "react";
+import { getInvestmentTypeKey, getInvestmentTypeKeyLabel } from "@/lib/investment-types";
 import {
   getEffectiveAmount,
-  getInvestmentTypeLabel,
   type Investment,
   type InvestmentHistory,
   type PeriodPreset,
@@ -28,6 +28,7 @@ export interface PortfolioGroup {
   key: string;
   name: string;
   type: string;
+  category: string | null;
   rate: number | null;
   broker: string | null;
   investments: Investment[];
@@ -50,10 +51,17 @@ export function usePortfolioMetrics(
   // Tipos disponíveis para filtro
   const availableInvestmentTypes = useMemo(() => {
     if (!portfolio) return [];
-    const types = Array.from(
-      new Set(portfolio.allInvestments.map((inv) => inv.investment_type)),
+    // Tipos personalizados entram separados pelo nome (OTHER:<nome>)
+    const keys = Array.from(
+      new Set(
+        portfolio.allInvestments
+          .filter((inv) => inv.status === "ACTIVE")
+          .map((inv) => getInvestmentTypeKey(inv)),
+      ),
     );
-    return types.map((type) => ({ value: type, label: getInvestmentTypeLabel(type) }));
+    return keys
+      .map((key) => ({ value: key, label: getInvestmentTypeKeyLabel(key) }))
+      .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
   }, [portfolio]);
 
   // Investimentos filtrados (exclui encerrados: MATURED/SOLD/CANCELLED)
@@ -61,7 +69,7 @@ export function usePortfolioMetrics(
     if (!portfolio) return [];
     const active = portfolio.allInvestments.filter((inv) => inv.status === "ACTIVE");
     if (portfolioFilter === "all") return active;
-    return active.filter((inv) => inv.investment_type === portfolioFilter);
+    return active.filter((inv) => getInvestmentTypeKey(inv) === portfolioFilter);
   }, [portfolio, portfolioFilter]);
 
   // Resumo calculado com base no filtro
@@ -176,7 +184,7 @@ export function usePortfolioMetrics(
 
     filteredInvestments.forEach((inv) => {
       const rate = inv.interest_rate ?? null;
-      const key = `${inv.name}_${rate ?? "none"}`;
+      const key = `${inv.name}_${rate ?? "none"}_${getInvestmentTypeKey(inv)}`;
       const existing = groups.get(key);
 
       const effectiveAmount = getEffectiveAmount(inv);
@@ -198,6 +206,7 @@ export function usePortfolioMetrics(
           key,
           name: inv.name,
           type: inv.investment_type,
+          category: inv.category ?? null,
           rate,
           broker: inv.broker ?? null,
           investments: [inv],

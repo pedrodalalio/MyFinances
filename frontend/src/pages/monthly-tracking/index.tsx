@@ -1,3 +1,4 @@
+import { getInvestmentTypeLabel as getTypeLabel } from "@/lib/investment-types";
 import { useEffect, useState } from "react";
 import {
   ChevronLeft,
@@ -79,20 +80,8 @@ const getPaymentMethodLabel = (method: string): string => {
   return labels[method] || method;
 };
 
-const getInvestmentTypeLabel = (type: string): string => {
-  const labels: Record<string, string> = {
-    STOCKS: "Ações",
-    FUNDS: "Fundos",
-    CRYPTO: "Crypto",
-    SAVINGS: "Poupança",
-    CDB: "CDB",
-    LCI_LCA: "LCI/LCA",
-    DEBENTURES: "Debêntures",
-    TREASURY: "Tesouro",
-    OTHER: "Outros",
-  };
-  return labels[type] || type;
-};
+const getInvestmentTypeLabel = (type: string, category?: string | null): string =>
+  getTypeLabel(type, category);
 
 interface MonthlyExpense {
   id: string;
@@ -828,7 +817,7 @@ const MonthlyTrackingPage = () => {
                         </div>
                         <div className="flex gap-2">
                           <Badge variant="outline" className="text-xs">
-                            {getInvestmentTypeLabel(investment.investment_type)}
+                            {getInvestmentTypeLabel(investment.investment_type, investment.category)}
                           </Badge>
                           {investment.category && (
                             <Badge variant="secondary" className="text-xs">

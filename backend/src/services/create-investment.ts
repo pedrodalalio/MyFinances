@@ -1,3 +1,4 @@
+import { isUnitPricedType } from '@/utils/investment-types'
 import { InvestmentRepository } from '@/repositories/investment-repository'
 import { InvestmentType } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
@@ -82,7 +83,7 @@ export class CreateInvestmentService {
     })
 
     // Criar snapshot inicial para o histórico
-    const effectiveAmount = (investmentType === 'ETF' || investmentType === 'FII') && quantity
+    const effectiveAmount = isUnitPricedType(investmentType) && quantity
       ? amount * quantity
       : amount
     await prisma.investmentSnapshot.create({

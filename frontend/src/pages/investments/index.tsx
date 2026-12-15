@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { FiiIncomePanel } from "@/components/FiiIncomePanel";
 import { FiiRankingPanel } from "@/components/FiiRankingPanel";
 import { FiiSimulator } from "@/components/FiiSimulator";
+import { InvestmentSimulator } from "@/components/InvestmentSimulator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { PortfolioTab } from "./components/PortfolioTab";
@@ -124,7 +125,18 @@ const UnifiedInvestmentsPage = () => {
         </TabsContent>
 
         <TabsContent value="simulador" className="space-y-4">
-          <FiiSimulator />
+          <Tabs defaultValue="comparar">
+            <TabsList>
+              <TabsTrigger value="comparar">Comparar investimentos</TabsTrigger>
+              <TabsTrigger value="fii">Renda passiva com FIIs</TabsTrigger>
+            </TabsList>
+            <TabsContent value="comparar" className="space-y-4">
+              <InvestmentSimulator />
+            </TabsContent>
+            <TabsContent value="fii" className="space-y-4">
+              <FiiSimulator />
+            </TabsContent>
+          </Tabs>
         </TabsContent>
       </Tabs>
 

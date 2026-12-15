@@ -1,6 +1,7 @@
 import { parseDateOnly } from "@/utils/date"
 import { FastifyRequest, FastifyReply } from 'fastify'
 import { z } from 'zod'
+import { INVESTMENT_TYPE_CODES } from '@/utils/investment-types'
 import { makeUpdateInvestmentService } from '@/services/factories/make-update-investment-service'
 import { ResourceNotFoundError } from '@/services/errors/resource-not-found-error'
 
@@ -15,7 +16,7 @@ export async function update(request: FastifyRequest, reply: FastifyReply) {
     amount: z.number().positive().optional(),
     net_value: z.number().optional(),
     gross_yield: z.number().optional(),
-    investment_type: z.enum(['STOCKS', 'FUNDS', 'CRYPTO', 'SAVINGS', 'CDB', 'LCI_LCA', 'DEBENTURES', 'TREASURY', 'ETF', 'FII', 'OTHER']).optional(),
+    investment_type: z.enum(INVESTMENT_TYPE_CODES).optional(),
     category: z.string().optional(),
     date: z.string().optional().transform((str) => str && str.length > 0 ? parseDateOnly(str) : undefined),
     purchase_date: z.string().optional().transform((str) => str && str.length > 0 ? parseDateOnly(str) : undefined),

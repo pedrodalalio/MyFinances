@@ -6,17 +6,16 @@ import { queryKeys } from "@/lib/query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 import { formatCurrency, type Investment } from "../types";
+import {
+  FIXED_INCOME_TYPES,
+  getInvestmentFamily,
+  getInvestmentTypeDef,
+} from "@/lib/investment-types";
 import type { FiiIncomeData } from "@/components/FiiIncomePanel";
 
-// Tipos de renda fixa cujo rendimento acumula no saldo com base na taxa.
-// FII entra pelo endpoint de proventos (dinheiro que cai na conta), não aqui.
-const FIXED_INCOME_TYPES = new Set([
-  "CDB",
-  "LCI_LCA",
-  "DEBENTURES",
-  "TREASURY",
-  "SAVINGS",
-]);
+// Tipos de renda fixa cujo rendimento acumula no saldo com base na taxa
+// (vem do cadastro central de tipos). FII entra pelo endpoint de proventos
+// (dinheiro que cai na conta), não aqui.
 
 // A taxa cadastrada (interest_rate) é ambígua: um CDB "119% do CDI" guarda 119,
 // um Tesouro prefixado "13% a.a." guarda 13. Nenhum CDB paga 119% a.a. e nenhum
@@ -27,6 +26,10 @@ const CDI_PERCENT_THRESHOLD = 50;
 // 15% é a faixa mais branda (aplicações > 2 anos) — "pessimista, mas não tanto".
 // Proventos de FII são isentos, então não levam esse desconto.
 const FIXED_INCOME_IR = 0.15;
+
+// IPCA projetado para converter "IPCA + X%" em taxa nominal. Estimativa
+// conservadora próxima da meta de inflação; ajuste se o cenário mudar.
+const ASSUMED_IPCA = 4.5;
 
 function isCountable(inv: Investment): boolean {
   if (inv.status !== "ACTIVE") return false;
@@ -64,8 +67,15 @@ function estimateFixedIncome(
     const rate = inv.interest_rate;
     if (!rate || rate <= 0) continue;
 
+    // Renda fixa com indexador cadastrado (category) não precisa da heurística
+    const indexer = getInvestmentFamily(inv.investment_type) === "fixed" ? inv.category : undefined;
+
     let annual: number;
-    if (rate >= CDI_PERCENT_THRESHOLD) {
+    if (indexer === "IPCA") {
+      annual = (1 + ASSUMED_IPCA / 100) * (1 + rate / 100) - 1;
+    } else if (indexer === "PREFIXADO") {
+      annual = rate / 100;
+    } else if (indexer === "CDI" || rate >= CDI_PERCENT_THRESHOLD) {
       // "% do CDI": precisa do CDI atual para virar reais.
       if (cdiAnnual === null) {
         needsCdi = true;
@@ -81,7 +91,8 @@ function estimateFixedIncome(
     const value = inv.gross_yield ?? inv.amount;
     if (!value || value <= 0) continue;
 
-    const netFactor = 1 - FIXED_INCOME_IR;
+    // LCI/LCA, CRI/CRA e poupança são isentos de IR
+    const netFactor = getInvestmentTypeDef(inv.investment_type)?.taxExempt ? 1 : 1 - FIXED_INCOME_IR;
     monthly += value * (Math.pow(1 + annual, 1 / 12) - 1) * netFactor;
     daily += value * (Math.pow(1 + annual, 1 / 365) - 1) * netFactor;
     base += value;

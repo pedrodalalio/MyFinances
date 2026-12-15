@@ -1,23 +1,12 @@
 import { FastifyRequest, FastifyReply } from 'fastify'
 import { z } from 'zod'
+import { INVESTMENT_TYPE_CODES } from '@/utils/investment-types'
 import { GetCdiComparisonService } from '@/services/get-cdi-comparison'
 import { CdiUnavailableError } from '@/lib/bcb'
 
 const querySchema = z.object({
   type: z
-    .enum([
-      'STOCKS',
-      'FUNDS',
-      'CRYPTO',
-      'SAVINGS',
-      'CDB',
-      'LCI_LCA',
-      'DEBENTURES',
-      'TREASURY',
-      'ETF',
-      'FII',
-      'OTHER',
-    ])
+    .enum(INVESTMENT_TYPE_CODES)
     .optional(),
 })
 

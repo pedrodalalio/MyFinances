@@ -1,3 +1,4 @@
+import { isUnitPricedType } from "@/lib/investment-types";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@/utils/api";
@@ -69,7 +70,7 @@ export function useYieldEditor(yieldInvestments: Investment[]) {
         const price = priceMap.get(inv.ticker.trim().toUpperCase());
         if (price === undefined) return;
 
-        if (inv.investment_type === "ETF" || inv.investment_type === "FII") {
+        if (isUnitPricedType(inv.investment_type)) {
           updatedEtf[inv.ticker] = price.toFixed(2);
           applied++;
         } else if (inv.quantity && inv.quantity > 0) {
@@ -187,7 +188,7 @@ export function useYieldEditor(yieldInvestments: Investment[]) {
       let prevGross: number;
       let prevNet: number;
 
-      if ((inv.investment_type === "ETF" || inv.investment_type === "FII") && inv.ticker) {
+      if (isUnitPricedType(inv.investment_type) && inv.ticker) {
         const priceStr = etfPrices[inv.ticker];
         if (!priceStr || priceStr.trim() === "") return;
         const price = parseFloat(priceStr);
@@ -242,7 +243,7 @@ export function useYieldEditor(yieldInvestments: Investment[]) {
     const requests: YieldSaveRequest[] = [];
 
     yieldInvestments.forEach((inv) => {
-      if ((inv.investment_type === "ETF" || inv.investment_type === "FII") && inv.ticker) {
+      if (isUnitPricedType(inv.investment_type) && inv.ticker) {
         const priceStr = etfPrices[inv.ticker];
         if (!priceStr) return;
         const price = parseFloat(priceStr);

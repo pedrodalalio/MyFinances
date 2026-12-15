@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { isUnitPricedType } from "@/utils/investment-types";
 
 // Toda a aritmética monetária do backend deve acontecer em Prisma.Decimal.
 // Converter para number (toNumber) só na borda da resposta HTTP.
@@ -19,7 +20,7 @@ export function sumAmounts<T>(
   return rows.reduce((sum, row) => sum.add(toDecimal(pick(row))), ZERO);
 }
 
-// ETF e FII são cadastrados com valor unitário: o desembolso é amount × quantity.
+// Tipos cotados (ações, BDR, ETF, FII, Fiagro) são cadastrados com valor unitário: o desembolso é amount × quantity.
 // Os demais tipos guardam o valor total aplicado em amount.
 export function investmentOutflow(investment: {
   amount: Prisma.Decimal | number | string;
@@ -27,8 +28,7 @@ export function investmentOutflow(investment: {
   investment_type: string;
 }): Prisma.Decimal {
   const amount = toDecimal(investment.amount);
-  const isUnitPriced =
-    investment.investment_type === "ETF" || investment.investment_type === "FII";
+  const isUnitPriced = isUnitPricedType(investment.investment_type);
 
   if (!isUnitPriced) return amount;
 

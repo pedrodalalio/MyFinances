@@ -69,7 +69,14 @@ enum InvestmentType {
   TREASURY
   ETF
   FII
-  OTHER
+  OTHER // Tipo personalizado: o nome escolhido pelo usuário fica em `category`
+  LC
+  CRI_CRA
+  BDR
+  FIAGRO
+  PENSION
+  COE
+  INTERNATIONAL
 }
 
 model User {

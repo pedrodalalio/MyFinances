@@ -1,5 +1,13 @@
 import { z } from "zod";
 
+import {
+  getInvestmentTypeLabel,
+  INVESTMENT_TYPE_CODES,
+  isUnitPricedType,
+} from "@/lib/investment-types";
+
+export { getInvestmentTypeLabel, isUnitPricedType };
+
 // Schema do formulário de criação/edição de investimentos
 export const investmentFormSchema = z.object({
   name: z.string().min(1, "Nome é obrigatório"),
@@ -25,24 +33,9 @@ export const investmentFormSchema = z.object({
     .refine((val) => val === "" || (!isNaN(Number(val)) && Number(val) > 0), {
       message: "Valor atual deve ser um número positivo",
     }),
-  investment_type: z.enum(
-    [
-      "STOCKS",
-      "FUNDS",
-      "CRYPTO",
-      "SAVINGS",
-      "CDB",
-      "LCI_LCA",
-      "DEBENTURES",
-      "TREASURY",
-      "ETF",
-      "FII",
-      "OTHER",
-    ],
-    {
-      message: "Tipo de investimento é obrigatório",
-    },
-  ),
+  investment_type: z.enum(INVESTMENT_TYPE_CODES, {
+    message: "Tipo de investimento é obrigatório",
+  }),
   category: z.string().optional(),
   date: z.string().optional(),
   purchase_date: z.string().optional(),
@@ -54,6 +47,26 @@ export const investmentFormSchema = z.object({
   dividend_yield: z.string().optional(),
   is_reserve: z.boolean().optional(),
   notes: z.string().optional(),
+}).superRefine((values, ctx) => {
+  // Tipo personalizado: o nome do tipo fica em `category`
+  if (values.investment_type === "OTHER" && !values.category?.trim()) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["category"],
+      message: "Dê um nome ao tipo (ex: Consórcio, Ouro)",
+    });
+  }
+  // Cotados: sem quantidade o valor investido vira só o preço de uma cota
+  if (isUnitPricedType(values.investment_type)) {
+    const qty = Number(values.quantity);
+    if (!values.quantity || isNaN(qty) || qty <= 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["quantity"],
+        message: "Informe a quantidade",
+      });
+    }
+  }
 });
 
 export type InvestmentFormValues = z.infer<typeof investmentFormSchema>;
@@ -155,10 +168,10 @@ export interface RedeemOutcome {
 }
 
 // Resgate parcial só faz sentido onde o valor aplicado é um montante único.
-// ETF/FII são precificados por cota: sair de parte da posição é vender cotas,
-// não sacar um valor.
+// Tipos cotados (ações, BDR, ETF, FII, Fiagro) são precificados por cota: sair
+// de parte da posição é vender cotas, não sacar um valor.
 export const supportsPartialRedeem = (investmentType: string): boolean =>
-  investmentType !== "ETF" && investmentType !== "FII";
+  !isUnitPricedType(investmentType);
 
 export interface InvestmentYieldUpdate {
   gross_yield: string;
@@ -244,23 +257,6 @@ export const formatCurrency = (value: number): string => {
   });
 };
 
-export const getInvestmentTypeLabel = (type: string): string => {
-  const labels: Record<string, string> = {
-    STOCKS: "Ações",
-    FUNDS: "Fundos",
-    CRYPTO: "Crypto",
-    SAVINGS: "Poupança",
-    CDB: "CDB",
-    LCI_LCA: "LCI/LCA",
-    DEBENTURES: "Debêntures",
-    TREASURY: "Tesouro Direto",
-    ETF: "ETF",
-    FII: "FII",
-    OTHER: "Outros",
-  };
-  return labels[type] || type;
-};
-
 export const getTreasuryCategoryLabel = (category: string): string => {
   const labels: Record<string, string> = {
     SELIC: "Tesouro Selic",
@@ -268,17 +264,19 @@ export const getTreasuryCategoryLabel = (category: string): string => {
     IPCA: "Tesouro IPCA+",
     IPCA_SEMESTRAL: "Tesouro IPCA+ com Juros Semestrais",
     PREFIXADO_SEMESTRAL: "Tesouro Prefixado com Juros Semestrais",
+    RENDA_MAIS: "Tesouro RendA+",
+    EDUCA_MAIS: "Tesouro Educa+",
   };
   return labels[category] || category;
 };
 
-// ETF/FII são precificados por cota: valor efetivo = preço da cota × quantidade
+// Tipos cotados: valor efetivo = preço da cota × quantidade
 export const getEffectiveAmount = (inv: {
   amount: number;
   quantity?: number | null;
   investment_type: string;
 }): number => {
-  if ((inv.investment_type === "ETF" || inv.investment_type === "FII") && inv.quantity) {
+  if (isUnitPricedType(inv.investment_type) && inv.quantity) {
     return inv.amount * inv.quantity;
   }
   return inv.amount;

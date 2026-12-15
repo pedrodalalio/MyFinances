@@ -1,3 +1,4 @@
+import { isUnitPricedType } from '@/utils/investment-types'
 import { InvestmentRepository } from '@/repositories/investment-repository'
 import { IncomeRepository } from '@/repositories/income-repository'
 import { prisma } from '@/lib/prisma'
@@ -69,8 +70,7 @@ export class RedeemInvestmentService {
       throw new Error('Investimento não está ativo')
     }
 
-    const isUnitPriced =
-      investment.investment_type === 'ETF' || investment.investment_type === 'FII'
+    const isUnitPriced = isUnitPricedType(investment.investment_type)
 
     if (partial && isUnitPriced) {
       throw new Error(PARTIAL_NOT_SUPPORTED_MESSAGE)

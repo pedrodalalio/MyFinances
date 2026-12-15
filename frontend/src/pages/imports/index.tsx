@@ -1,3 +1,4 @@
+import { isUnitPricedType } from "@/lib/investment-types";
 import React, { useEffect, useState, useRef } from "react";
 import {
   Upload,
@@ -371,11 +372,8 @@ const ImportsPage = () => {
     if (!txId) return;
     const amount = parseFloat(values.amount) || 0;
     const qty = parseFloat(values.quantity ?? "") || 0;
-    // ETF/FII são unit-priced: valor efetivo = preço da cota × quantidade
-    const effective =
-      values.investment_type === "ETF" || values.investment_type === "FII"
-        ? amount * qty
-        : amount;
+    // Tipos cotados: valor efetivo = preço da cota × quantidade
+    const effective = isUnitPricedType(values.investment_type) ? amount * qty : amount;
     setAllocations((prev) => ({
       ...prev,
       [txId]: (prev[txId] || 0) + effective,

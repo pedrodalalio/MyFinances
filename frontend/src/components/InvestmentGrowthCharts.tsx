@@ -1,3 +1,4 @@
+import { getInvestmentTypeLabel, INVESTMENT_TYPE_CODES } from "@/lib/investment-types";
 import { useQuery } from "@tanstack/react-query";
 import {
   LineChart,
@@ -29,27 +30,8 @@ interface InvestmentHistory {
   history: SnapshotPoint[];
 }
 
-const TYPE_LABELS: Record<string, string> = {
-  STOCKS: "Ações",
-  FUNDS: "Fundos",
-  CRYPTO: "Crypto",
-  SAVINGS: "Poupança",
-  CDB: "CDB",
-  LCI_LCA: "LCI/LCA",
-  DEBENTURES: "Debêntures",
-  TREASURY: "Tesouro Direto",
-  ETF: "ETF",
-  FII: "FII",
-  OTHER: "Outros",
-};
-
-const TABS: { value: string; label: string; type?: string }[] = [
-  { value: "CDB", label: "CDB", type: "CDB" },
-  { value: "ETF", label: "ETF", type: "ETF" },
-  { value: "FII", label: "FII", type: "FII" },
-  { value: "TREASURY", label: "Tesouro Direto", type: "TREASURY" },
-  { value: "TOTAL", label: "Total" },
-];
+// Ordem das abas segue a ordem do cadastro de tipos
+const TYPE_ORDER = new Map<string, number>(INVESTMENT_TYPE_CODES.map((code, i) => [code, i]));
 
 const COLORS = [
   "var(--chart-1)",
@@ -198,7 +180,13 @@ export default function InvestmentGrowthCharts() {
     return point;
   });
 
-  const presentTypes = Object.keys(byType);
+  const presentTypes = Object.keys(byType).sort(
+    (a, b) => (TYPE_ORDER.get(a) ?? 99) - (TYPE_ORDER.get(b) ?? 99),
+  );
+  const tabs: { value: string; label: string; type?: string }[] = [
+    { value: "TOTAL", label: "Total" },
+    ...presentTypes.map((type) => ({ value: type, label: getInvestmentTypeLabel(type), type })),
+  ];
 
   return (
     <Card>
@@ -210,15 +198,15 @@ export default function InvestmentGrowthCharts() {
       </CardHeader>
       <CardContent>
         <Tabs defaultValue="TOTAL" className="w-full">
-          <TabsList className="grid w-full grid-cols-5">
-            {TABS.map((tab) => (
+          <TabsList className="flex w-full flex-wrap h-auto">
+            {tabs.map((tab) => (
               <TabsTrigger key={tab.value} value={tab.value}>
                 {tab.label}
               </TabsTrigger>
             ))}
           </TabsList>
 
-          {TABS.filter((t) => t.type).map((tab) => {
+          {tabs.filter((t) => t.type).map((tab) => {
             const invs = byType[tab.type!] || [];
             const { names, data } = buildByNameData(invs);
             return (
@@ -293,7 +281,7 @@ export default function InvestmentGrowthCharts() {
                       key={type}
                       type="monotone"
                       dataKey={type}
-                      name={TYPE_LABELS[type] || type}
+                      name={getInvestmentTypeLabel(type)}
                       stroke={COLORS[i % COLORS.length]}
                       strokeWidth={2}
                       dot={{ r: 3 }}

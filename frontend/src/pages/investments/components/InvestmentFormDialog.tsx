@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 
@@ -21,7 +21,9 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -37,8 +39,17 @@ import {
 } from "../types";
 import {
   useCreateInvestmentMutation,
+  usePortfolioQuery,
   useUpdateInvestmentMutation,
 } from "../hooks/useInvestments";
+import {
+  FIXED_INCOME_INDEXERS,
+  getInvestmentFamily,
+  getInvestmentTypeDef,
+  INVESTMENT_GROUPS,
+  INVESTMENT_TYPES,
+  type InvestmentFamily,
+} from "@/lib/investment-types";
 
 interface InvestmentFormDialogProps {
   open: boolean;
@@ -52,6 +63,17 @@ interface InvestmentFormDialogProps {
   onCreated?: (values: InvestmentFormValues) => void;
 }
 
+// `category` só tem significado em renda fixa (indexador), Tesouro (título) e
+// tipo personalizado (nome do tipo). Nos demais, vai vazio para não deixar
+// lixo de um tipo anterior.
+const sanitizeCategory = (type: string, category?: string): string => {
+  const family = getInvestmentFamily(type);
+  if (type === "OTHER" || family === "fixed" || family === "treasury") {
+    return category?.trim() ?? "";
+  }
+  return "";
+};
+
 // Converte os campos texto do formulário no corpo esperado pelo backend
 const buildRequestBody = (values: InvestmentFormValues) => ({
   name: values.name,
@@ -60,7 +82,7 @@ const buildRequestBody = (values: InvestmentFormValues) => ({
   net_value: values.net_value ? parseFloat(values.net_value) : undefined,
   gross_yield: values.gross_yield ? parseFloat(values.gross_yield) : undefined,
   investment_type: values.investment_type,
-  category: values.category,
+  category: sanitizeCategory(values.investment_type, values.category),
   date: values.date || undefined,
   purchase_date: values.purchase_date || undefined,
   maturity_date: values.maturity_date || undefined,
@@ -94,6 +116,12 @@ const valuesFromInvestment = (investment: Investment): InvestmentFormValues => (
   notes: investment.notes || "",
 });
 
+// O que `category` significa em cada família: indexador (renda fixa), título
+// (Tesouro) ou o nome do tipo personalizado (OTHER). Ao trocar de tipo, só
+// mantém o valor se o significado continua o mesmo.
+const categoryMeaning = (type: string, family: InvestmentFamily): string =>
+  type === "OTHER" ? "custom" : family === "fixed" ? "indexer" : family === "treasury" ? "treasury" : "none";
+
 export function InvestmentFormDialog({
   open,
   onOpenChange,
@@ -104,12 +132,30 @@ export function InvestmentFormDialog({
   const [selectedInvestmentType, setSelectedInvestmentType] = useState<string>("CDB");
   const createMutation = useCreateInvestmentMutation();
   const updateMutation = useUpdateInvestmentMutation();
+  const portfolioQuery = usePortfolioQuery();
   const loading = createMutation.isPending || updateMutation.isPending;
+
+  const family = getInvestmentFamily(selectedInvestmentType);
+  const typeDef = getInvestmentTypeDef(selectedInvestmentType);
+  const isCustom = selectedInvestmentType === "OTHER";
+
+  // Nomes de tipos personalizados já usados, para sugerir no campo
+  const customTypeSuggestions = useMemo(() => {
+    const names = new Set<string>();
+    for (const inv of portfolioQuery.data?.allInvestments ?? []) {
+      if (inv.investment_type === "OTHER" && inv.category?.trim()) {
+        names.add(inv.category.trim());
+      }
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [portfolioQuery.data]);
 
   const form = useForm<InvestmentFormValues>({
     resolver: zodResolver(investmentFormSchema),
     defaultValues: INVESTMENT_FORM_DEFAULTS,
   });
+
+  const indexer = form.watch("category");
 
   // Repovoa o formulário sempre que o diálogo abre (criação, edição ou reinvestimento)
   useEffect(() => {
@@ -117,10 +163,24 @@ export function InvestmentFormDialog({
     const values = editing
       ? valuesFromInvestment(editing)
       : { ...INVESTMENT_FORM_DEFAULTS, ...(prefill ?? {}) };
+    // Renda fixa nova começa em "% do CDI", o caso mais comum
+    if (!editing && getInvestmentFamily(values.investment_type) === "fixed" && !values.category) {
+      values.category = "CDI";
+    }
     setSelectedInvestmentType(values.investment_type);
     form.reset(values);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, editing, prefill]);
+
+  const handleTypeChange = (value: string) => {
+    const previous = selectedInvestmentType;
+    setSelectedInvestmentType(value);
+    const prevMeaning = categoryMeaning(previous, getInvestmentFamily(previous));
+    const nextMeaning = categoryMeaning(value, getInvestmentFamily(value));
+    if (prevMeaning !== nextMeaning) {
+      form.setValue("category", nextMeaning === "indexer" ? "CDI" : "");
+    }
+  };
 
   const onSubmit = async (values: InvestmentFormValues) => {
     const body = buildRequestBody(values);
@@ -137,6 +197,74 @@ export function InvestmentFormDialog({
       // erro já tratado com toast no onError da mutation
     }
   };
+
+  // Campos reutilizados entre as famílias
+  const textField = (
+    name: "broker" | "ticker",
+    label: string,
+    placeholder: string,
+  ) => (
+    <FormField
+      control={form.control}
+      name={name}
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel>{label}</FormLabel>
+          <FormControl>
+            <Input placeholder={placeholder} {...field} />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+
+  const numberField = (
+    name: "interest_rate" | "quantity" | "gross_yield" | "net_value",
+    label: string,
+    placeholder: string,
+    step = "0.01",
+  ) => (
+    <FormField
+      control={form.control}
+      name={name}
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel>{label}</FormLabel>
+          <FormControl>
+            <Input type="number" step={step} placeholder={placeholder} {...field} />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+
+  const dateField = (name: "purchase_date" | "maturity_date", label: string) => (
+    <FormField
+      control={form.control}
+      name={name}
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel>{label}</FormLabel>
+          <FormControl>
+            <Input type="date" {...field} />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+
+  const currentValueFields = (
+    <div className="grid grid-cols-2 gap-4">
+      {numberField("gross_yield", "Valor Bruto Atual (opcional)", "Ex: 5250,00")}
+      {numberField("net_value", "Valor Líquido Atual (opcional)", "Ex: 4980,00")}
+    </div>
+  );
+
+  const indexerDef = FIXED_INCOME_INDEXERS.find((item) => item.value === indexer);
+  const sectionTitle = isCustom ? "Informações do investimento" : `Informações — ${typeDef?.label ?? "investimento"}`;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -160,7 +288,7 @@ export function InvestmentFormDialog({
                   <FormItem>
                     <FormLabel>Nome do Investimento</FormLabel>
                     <FormControl>
-                      <Input placeholder="Ex: CDB Inter 110% CDI" {...field} />
+                      <Input placeholder={typeDef?.namePlaceholder ?? "Ex: CDB Inter 110% CDI"} {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -176,24 +304,26 @@ export function InvestmentFormDialog({
                     <Select
                       onValueChange={(value) => {
                         field.onChange(value);
-                        setSelectedInvestmentType(value);
-                        // Limpar category se não for Tesouro Direto
-                        if (value !== "TREASURY") {
-                          form.setValue("category", "");
-                        }
+                        handleTypeChange(value);
                       }}
                       value={field.value}
                     >
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger className="w-full">
                           <SelectValue placeholder="Selecione o tipo" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="CDB">CDB</SelectItem>
-                        <SelectItem value="TREASURY">Tesouro Direto</SelectItem>
-                        <SelectItem value="ETF">ETF</SelectItem>
-                        <SelectItem value="FII">FII</SelectItem>
+                        {INVESTMENT_GROUPS.map((group) => (
+                          <SelectGroup key={group}>
+                            <SelectLabel>{group}</SelectLabel>
+                            {INVESTMENT_TYPES.filter((def) => def.group === group).map((def) => (
+                              <SelectItem key={def.code} value={def.code}>
+                                {def.code === "OTHER" ? "Personalizado (criar tipo)" : def.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        ))}
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -202,6 +332,34 @@ export function InvestmentFormDialog({
               />
             </div>
 
+            {isCustom && (
+              <FormField
+                control={form.control}
+                name="category"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Nome do tipo</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="Ex: Consórcio, Ouro, CPR, Previdência privada..."
+                        list="custom-investment-types"
+                        {...field}
+                      />
+                    </FormControl>
+                    <datalist id="custom-investment-types">
+                      {customTypeSuggestions.map((name) => (
+                        <option key={name} value={name} />
+                      ))}
+                    </datalist>
+                    <p className="text-xs text-muted-foreground">
+                      Vira um tipo próprio no portfólio. Use o mesmo nome para agrupar.
+                    </p>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+
             <div className="grid grid-cols-1 gap-4">
               <FormField
                 control={form.control}
@@ -209,19 +367,13 @@ export function InvestmentFormDialog({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>
-                      {selectedInvestmentType === "ETF" || selectedInvestmentType === "FII"
-                        ? "Preço por Cota (R$)"
-                        : "Valor Investido"}
+                      {family === "unit" ? "Preço por Cota/Ação (R$)" : "Valor Investido"}
                     </FormLabel>
                     <FormControl>
                       <Input
                         type="number"
                         step="0.01"
-                        placeholder={
-                          selectedInvestmentType === "ETF" || selectedInvestmentType === "FII"
-                            ? "Ex: 9.69"
-                            : "1000,00"
-                        }
+                        placeholder={family === "unit" ? "Ex: 9.69" : "1000,00"}
                         {...field}
                       />
                     </FormControl>
@@ -231,103 +383,53 @@ export function InvestmentFormDialog({
               />
             </div>
 
-            {/* Campos dinâmicos baseados no tipo */}
-            {selectedInvestmentType === "CDB" && (
+            {/* Campos dinâmicos baseados na família do tipo */}
+            {family === "fixed" && (
               <div className="border-t pt-4 space-y-4">
-                <h4 className="font-medium mb-3">Informações do CDB</h4>
+                <h4 className="font-medium mb-3">{sectionTitle}</h4>
                 <div className="grid grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
-                    name="interest_rate"
+                    name="category"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Taxa (% a.a.)</FormLabel>
-                        <FormControl>
-                          <Input type="number" step="0.01" placeholder="Ex: 110" {...field} />
-                        </FormControl>
+                        <FormLabel>Indexador</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || undefined}>
+                          <FormControl>
+                            <SelectTrigger className="w-full">
+                              <SelectValue placeholder="Selecione" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {FIXED_INCOME_INDEXERS.map((item) => (
+                              <SelectItem key={item.value} value={item.value}>
+                                {item.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
-
-                  <FormField
-                    control={form.control}
-                    name="broker"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Banco/Corretora</FormLabel>
-                        <FormControl>
-                          <Input placeholder="Ex: Inter, XP, BTG..." {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  {numberField(
+                    "interest_rate",
+                    indexer === "CDI" ? "Taxa (% do CDI)" : indexer === "IPCA" ? "Taxa (IPCA + % a.a.)" : "Taxa (% a.a.)",
+                    indexerDef?.ratePlaceholder ?? "Ex: 110",
+                  )}
                 </div>
-
                 <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="purchase_date"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Data de Aplicação</FormLabel>
-                        <FormControl>
-                          <Input type="date" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name="maturity_date"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Data de Vencimento</FormLabel>
-                        <FormControl>
-                          <Input type="date" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  {textField("broker", "Banco/Corretora", "Ex: Inter, XP, BTG...")}
                 </div>
-
                 <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="gross_yield"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Valor Bruto Atual (opcional)</FormLabel>
-                        <FormControl>
-                          <Input type="number" step="0.01" placeholder="Ex: 5250,00" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name="net_value"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Valor Líquido Atual (opcional)</FormLabel>
-                        <FormControl>
-                          <Input type="number" step="0.01" placeholder="Ex: 4980,00" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  {dateField("purchase_date", "Data de Aplicação")}
+                  {dateField("maturity_date", "Data de Vencimento")}
                 </div>
+                {currentValueFields}
               </div>
             )}
 
-            {selectedInvestmentType === "TREASURY" && (
+            {family === "treasury" && (
               <div className="border-t pt-4 space-y-4">
                 <h4 className="font-medium mb-3">Informações do Tesouro Direto</h4>
                 <div className="grid grid-cols-2 gap-4">
@@ -353,147 +455,66 @@ export function InvestmentFormDialog({
                             <SelectItem value="PREFIXADO_SEMESTRAL">
                               Tesouro Prefixado com Juros Semestrais
                             </SelectItem>
+                            <SelectItem value="RENDA_MAIS">Tesouro RendA+</SelectItem>
+                            <SelectItem value="EDUCA_MAIS">Tesouro Educa+</SelectItem>
                           </SelectContent>
                         </Select>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
-
-                  <FormField
-                    control={form.control}
-                    name="interest_rate"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Taxa (% a.a.)</FormLabel>
-                        <FormControl>
-                          <Input type="number" step="0.01" placeholder="Ex: 12,50" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  {numberField("interest_rate", "Taxa (% a.a.)", "Ex: 12,50")}
                 </div>
-
                 <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="purchase_date"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Data de Compra</FormLabel>
-                        <FormControl>
-                          <Input type="date" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name="maturity_date"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Data de Vencimento</FormLabel>
-                        <FormControl>
-                          <Input type="date" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  {dateField("purchase_date", "Data de Compra")}
+                  {dateField("maturity_date", "Data de Vencimento")}
                 </div>
-
                 <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="quantity"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Quantidade de Títulos</FormLabel>
-                        <FormControl>
-                          <Input type="number" step="0.001" placeholder="Ex: 0.5" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  {numberField("quantity", "Quantidade de Títulos", "Ex: 0.5", "0.001")}
                 </div>
               </div>
             )}
 
-            {(selectedInvestmentType === "ETF" || selectedInvestmentType === "FII") && (
+            {family === "unit" && (
               <div className="border-t pt-4 space-y-4">
-                <h4 className="font-medium mb-3">
-                  {selectedInvestmentType === "FII" ? "Informações do FII" : "Informações do ETF"}
-                </h4>
+                <h4 className="font-medium mb-3">{sectionTitle}</h4>
                 <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="ticker"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Ticker</FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder={
-                              selectedInvestmentType === "FII"
-                                ? "Ex: MXRF11, HGLG11..."
-                                : "Ex: IVVB11, BOVA11..."
-                            }
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name="broker"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Corretora</FormLabel>
-                        <FormControl>
-                          <Input placeholder="Ex: Inter, XP, BTG..." {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  {textField("ticker", "Ticker", typeDef?.tickerPlaceholder ?? "Ex: PETR4")}
+                  {textField("broker", "Corretora", "Ex: Inter, XP, BTG...")}
                 </div>
-
                 <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="quantity"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Quantidade de Cotas</FormLabel>
-                        <FormControl>
-                          <Input type="number" step="1" placeholder="Ex: 10" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={form.control}
-                    name="purchase_date"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Data da Compra</FormLabel>
-                        <FormControl>
-                          <Input type="date" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  {numberField("quantity", "Quantidade", "Ex: 10", "any")}
+                  {dateField("purchase_date", "Data da Compra")}
                 </div>
+              </div>
+            )}
+
+            {family === "generic" && (
+              <div className="border-t pt-4 space-y-4">
+                <h4 className="font-medium mb-3">{sectionTitle}</h4>
+                <div className="grid grid-cols-2 gap-4">
+                  {textField("broker", "Instituição/Corretora", "Ex: Inter, XP, Binance...")}
+                  {numberField(
+                    "interest_rate",
+                    selectedInvestmentType === "SAVINGS"
+                      ? "Rentabilidade (% a.a., opcional)"
+                      : "Rentabilidade esperada (% a.a., opcional)",
+                    "Ex: 10",
+                  )}
+                </div>
+                {typeDef?.tickerPlaceholder && (
+                  <div className="grid grid-cols-2 gap-4">
+                    {textField("ticker", "Ticker/código (opcional)", typeDef.tickerPlaceholder)}
+                    {numberField("quantity", "Quantidade (opcional)", "Ex: 0.015", "any")}
+                  </div>
+                )}
+                <div className="grid grid-cols-2 gap-4">
+                  {dateField("purchase_date", "Data de Aplicação")}
+                  {selectedInvestmentType !== "SAVINGS" &&
+                    selectedInvestmentType !== "CRYPTO" &&
+                    dateField("maturity_date", "Vencimento (opcional)")}
+                </div>
+                {currentValueFields}
               </div>
             )}
 

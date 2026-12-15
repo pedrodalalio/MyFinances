@@ -1,3 +1,4 @@
+import { isUnitPricedType } from "@/utils/investment-types"
 import { FastifyRequest, FastifyReply } from "fastify"
 import {
   parseInvestmentStatementPDF,
@@ -50,15 +51,13 @@ export async function importStatement(
   const investmentRepository = new PrismaInvestmentRepository()
   const all = await investmentRepository.findAllPortfolioByUser(request.user.sub)
 
-  // Candidatos: ativos de renda fixa (ETF/FII/Ações têm ticker e preço unitário,
+  // Candidatos: ativos de renda fixa (tipos cotados têm ticker e preço unitário,
   // não casam com V. Aplicado).
   const candidates = all.filter(
     (inv) =>
       inv.status === "ACTIVE" &&
       inv.purchase_date != null &&
-      inv.investment_type !== "ETF" &&
-      inv.investment_type !== "FII" &&
-      inv.investment_type !== "STOCKS",
+      !isUnitPricedType(inv.investment_type),
   )
 
   type Candidate = (typeof candidates)[number]

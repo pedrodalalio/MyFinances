@@ -1,0 +1,9 @@
+-- Novos tipos de investimento. ADD VALUE IF NOT EXISTS é idempotente:
+-- rodar de novo não quebra.
+ALTER TYPE "InvestmentType" ADD VALUE IF NOT EXISTS 'LC';
+ALTER TYPE "InvestmentType" ADD VALUE IF NOT EXISTS 'CRI_CRA';
+ALTER TYPE "InvestmentType" ADD VALUE IF NOT EXISTS 'BDR';
+ALTER TYPE "InvestmentType" ADD VALUE IF NOT EXISTS 'FIAGRO';
+ALTER TYPE "InvestmentType" ADD VALUE IF NOT EXISTS 'PENSION';
+ALTER TYPE "InvestmentType" ADD VALUE IF NOT EXISTS 'COE';
+ALTER TYPE "InvestmentType" ADD VALUE IF NOT EXISTS 'INTERNATIONAL';

@@ -16,6 +16,7 @@ import {
 import type { PortfolioGroup } from "../hooks/usePortfolioMetrics";
 import { useDeleteInvestmentMutation } from "../hooks/useInvestments";
 import { useFiiReceived } from "../hooks/useFiiReceived";
+import { formatRate, isUnitPricedType } from "@/lib/investment-types";
 
 interface PortfolioGroupsCardProps {
   groups: PortfolioGroup[];
@@ -100,10 +101,10 @@ export function PortfolioGroupsCard({
                     <ChevronDown className="h-4 w-4 text-muted-foreground" />
                   )}
                   <h4 className="font-semibold">{group.name}</h4>
-                  <Badge variant="outline">{getInvestmentTypeLabel(group.type)}</Badge>
+                  <Badge variant="outline">{getInvestmentTypeLabel(group.type, group.category)}</Badge>
                   {group.rate != null && (
                     <Badge variant="secondary" className="text-xs">
-                      {group.rate}% a.a.
+                      {formatRate(group.rate, group.type, group.category)}
                     </Badge>
                   )}
                   {group.broker && (
@@ -186,16 +187,14 @@ export function PortfolioGroupsCard({
                             <span className="text-muted-foreground text-xs">Aplicado</span>
                             <div className="font-medium">{formatCurrency(investment.amount)}</div>
                           </div>
-                          {(investment.investment_type === "ETF" ||
-                            investment.investment_type === "FII") &&
+                          {isUnitPricedType(investment.investment_type) &&
                             investment.quantity != null && (
                               <div>
                                 <span className="text-muted-foreground text-xs">Cotas</span>
                                 <div className="font-medium">{investment.quantity}</div>
                               </div>
                             )}
-                          {(investment.investment_type === "ETF" ||
-                            investment.investment_type === "FII") &&
+                          {isUnitPricedType(investment.investment_type) &&
                             investment.quantity != null && (
                               <div>
                                 <span className="text-muted-foreground text-xs">Total</span>

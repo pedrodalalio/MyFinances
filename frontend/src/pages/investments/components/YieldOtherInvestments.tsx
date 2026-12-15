@@ -1,3 +1,4 @@
+import { isUnitPricedType } from "@/lib/investment-types";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 
@@ -20,7 +21,8 @@ interface YieldOtherInvestmentsProps {
   ) => void;
 }
 
-// Demais investimentos (não-ETF, não-FII e não-Tesouro): CDBs e afins,
+// Demais investimentos (fora os cotados com ticker e o Tesouro): renda fixa,
+// fundos, previdência, cripto, tipos personalizados...
 // com inputs de bruto/líquido por investimento
 export function YieldOtherInvestments({
   investments,
@@ -29,8 +31,7 @@ export function YieldOtherInvestments({
 }: YieldOtherInvestmentsProps) {
   const others = investments.filter(
     (inv) =>
-      inv.investment_type !== "ETF" &&
-      inv.investment_type !== "FII" &&
+      !(isUnitPricedType(inv.investment_type) && inv.ticker) &&
       inv.investment_type !== "TREASURY",
   );
 

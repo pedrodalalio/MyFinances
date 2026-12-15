@@ -48,7 +48,7 @@ export function useCdiComparisonQuery(filter: string) {
     queryKey: queryKeys.cdiComparison(filter),
     queryFn: async (): Promise<CdiComparison> => {
       const response = await api.get("/investments/cdi-comparison", {
-        params: filter !== "all" ? { type: filter } : {},
+        params: filter !== "all" ? { type: filter.split(":")[0] } : {},
       });
       return response.data;
     },

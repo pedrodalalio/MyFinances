@@ -19,6 +19,14 @@ import { YieldTickerGroup } from "./YieldTickerGroup";
 import { YieldTreasuryGroups } from "./YieldTreasuryGroups";
 import { YieldOtherInvestments } from "./YieldOtherInvestments";
 import { YieldSummaryDialog } from "./YieldSummaryDialog";
+
+const TICKER_GROUPS = [
+  { typeKey: "STOCKS", heading: "Ações" },
+  { typeKey: "BDR", heading: "BDRs" },
+  { typeKey: "ETF", heading: "ETFs" },
+  { typeKey: "FII", heading: "FIIs" },
+  { typeKey: "FIAGRO", heading: "Fiagros" },
+];
 import {
   downloadStatementTemplateCsv,
   downloadStatementTemplatePdf,
@@ -166,7 +174,7 @@ export function YieldsTab() {
           <p className="text-sm text-muted-foreground">
             Atualize os valores brutos e líquidos de cada investimento conforme o app do banco.
             Os valores devem ser o <strong>valor total atual</strong> (aplicado + rendimento).
-            Use <strong>Atualizar cotações</strong> para buscar os preços de ações, FIIs e ETFs
+            Use <strong>Atualizar cotações</strong> para buscar os preços de ações, BDRs, ETFs, FIIs e Fiagros
             automaticamente (BRAPI) nos ativos com ticker e quantidade cadastrados. Use{" "}
             <strong>Importar extrato/planilha</strong> para preencher bruto/líquido dos CDBs e
             títulos de renda fixa a partir do extrato do banco (PDF) ou de uma planilha
@@ -192,21 +200,18 @@ export function YieldsTab() {
             </div>
           ) : (
             <div className="space-y-4">
-              {/* ETFs e FIIs agrupados por ticker (preço da cota × quantidade) */}
-              <YieldTickerGroup
-                typeKey="ETF"
-                heading="ETFs"
-                investments={sortedYieldInvestments}
-                etfPrices={etfPrices}
-                onPriceChange={handleEtfPriceChange}
-              />
-              <YieldTickerGroup
-                typeKey="FII"
-                heading="FIIs"
-                investments={sortedYieldInvestments}
-                etfPrices={etfPrices}
-                onPriceChange={handleEtfPriceChange}
-              />
+              {/* Cotados (ações, BDRs, ETFs, FIIs, Fiagros) agrupados por ticker
+                  (preço da cota × quantidade) */}
+              {TICKER_GROUPS.map(({ typeKey, heading }) => (
+                <YieldTickerGroup
+                  key={typeKey}
+                  typeKey={typeKey}
+                  heading={heading}
+                  investments={sortedYieldInvestments}
+                  etfPrices={etfPrices}
+                  onPriceChange={handleEtfPriceChange}
+                />
+              ))}
 
               {/* Tesouro Direto agrupado por categoria */}
               <YieldTreasuryGroups

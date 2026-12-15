@@ -1,3 +1,4 @@
+import { FIXED_INCOME_TYPES, isUnitPricedType } from '@/utils/investment-types'
 import { prisma } from '@/lib/prisma'
 import { cdiFactorBetween, getCdiCumulativeSeries } from '@/lib/bcb'
 import { Investment, InvestmentSnapshot, InvestmentType } from '@prisma/client'
@@ -38,13 +39,6 @@ type InvestmentWithSnapshots = Investment & { snapshots: InvestmentSnapshot[] }
 // Renda fixa não pode valer menos que o aplicado (juros só somam). Quando o
 // valor atual fica abaixo do aplicado nesses tipos, é resgate parcial não
 // abatido ou dado inconsistente — esses itens são isolados da comparação.
-const FIXED_INCOME_TYPES = new Set<string>([
-  'CDB',
-  'LCI_LCA',
-  'DEBENTURES',
-  'TREASURY',
-  'SAVINGS',
-])
 
 function toIsoDate(date: Date): string {
   return date.toISOString().split('T')[0]
@@ -52,7 +46,7 @@ function toIsoDate(date: Date): string {
 
 function getEffectiveAmount(inv: Investment): number {
   const amount = Number(inv.amount || 0)
-  if ((inv.investment_type === 'ETF' || inv.investment_type === 'FII') && inv.quantity) {
+  if (isUnitPricedType(inv.investment_type) && inv.quantity) {
     return amount * Number(inv.quantity)
   }
   return amount

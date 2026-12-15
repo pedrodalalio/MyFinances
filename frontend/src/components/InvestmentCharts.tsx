@@ -14,11 +14,17 @@ import {
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import {
+  getInvestmentTypeKey,
+  getInvestmentTypeLabel as getTypeLabel,
+  isUnitPricedType,
+} from "@/lib/investment-types";
 
 interface Investment {
   id: string;
   name: string;
   investment_type: string;
+  category?: string;
   initial_investment?: number;
   gross_yield?: number;
   net_value?: number;
@@ -30,8 +36,7 @@ interface Investment {
   purchase_date?: string;
 }
 
-// ETF e FII são cotados por unidade: valor efetivo = preço da cota × quantidade.
-const isUnitPricedType = (type: string): boolean => type === "ETF" || type === "FII";
+// Tipos cotados: valor efetivo = preço da cota × quantidade.
 
 const getEffectiveAmount = (inv: Investment): number => {
   if (isUnitPricedType(inv.investment_type) && inv.quantity) {
@@ -60,22 +65,8 @@ const formatCurrency = (value: number): string => {
   });
 };
 
-const getInvestmentTypeLabel = (type: string): string => {
-  const labels: Record<string, string> = {
-    CDB: "CDB",
-    TREASURY: "Tesouro Direto",
-    LCI_LCA: "LCI/LCA",
-    SAVINGS: "Poupança",
-    STOCKS: "Ações",
-    FUNDS: "Fundos",
-    CRYPTO: "Crypto",
-    DEBENTURES: "Debêntures",
-    ETF: "ETF",
-    FII: "FII",
-    OTHER: "Outros"
-  };
-  return labels[type] || type;
-};
+const getInvestmentTypeLabel = (type: string, category?: string): string =>
+  getTypeLabel(type, category);
 
 
 // Paleta derivada dos tokens chart-1..5 do tema (emerald + harmônicos frios/quentes)
@@ -106,7 +97,7 @@ export const InvestmentCharts: React.FC<InvestmentChartsProps> = ({
   // Filtrar investimentos baseado na seleção
   const filteredInvestments = React.useMemo(() => {
     if (selectedFilter === "all") return investments;
-    return investments.filter(inv => inv.investment_type === selectedFilter);
+    return investments.filter(inv => getInvestmentTypeKey(inv) === selectedFilter);
   }, [investments, selectedFilter]);
 
   // Só faz sentido separar Bruto x Líquido quando algum ativo tem líquido
@@ -129,7 +120,7 @@ export const InvestmentCharts: React.FC<InvestmentChartsProps> = ({
       filteredInvestments.forEach(investment => {
         const key = isTickerFilter
           ? (investment.ticker || investment.name)
-          : getInvestmentTypeLabel(investment.investment_type);
+          : getInvestmentTypeLabel(investment.investment_type, investment.category);
         const effectiveAmount = getEffectiveAmount(investment);
         const value = investment.gross_yield || effectiveAmount;
         typeMap.set(key, (typeMap.get(key) || 0) + Number(value));
@@ -141,7 +132,7 @@ export const InvestmentCharts: React.FC<InvestmentChartsProps> = ({
       const rateMap = new Map<string, number>();
       filteredInvestments.forEach(investment => {
         const rate = investment.interest_rate != null ? `${investment.interest_rate}%` : "Sem taxa";
-        const label = `${getInvestmentTypeLabel(investment.investment_type)} ${rate}`;
+        const label = `${getInvestmentTypeLabel(investment.investment_type, investment.category)} ${rate}`;
         const effectiveAmount = getEffectiveAmount(investment);
         const value = investment.gross_yield || effectiveAmount;
         rateMap.set(label, (rateMap.get(label) || 0) + Number(value));
@@ -209,7 +200,7 @@ export const InvestmentCharts: React.FC<InvestmentChartsProps> = ({
     }>();
     filteredInvestments.forEach((inv) => {
       const rate = inv.interest_rate != null ? `${inv.interest_rate}%` : "Sem taxa";
-      const label = `${getInvestmentTypeLabel(inv.investment_type)} ${rate}`;
+      const label = `${getInvestmentTypeLabel(inv.investment_type, inv.category)} ${rate}`;
       const existing = groups.get(label);
       const amount = getEffectiveAmount(inv);
       const gross = Number(inv.gross_yield || amount);
@@ -528,7 +519,7 @@ export const InvestmentCharts: React.FC<InvestmentChartsProps> = ({
                         <td className="p-2 font-medium">{investment.name}</td>
                         <td className="text-right p-2">
                           <span className="text-xs bg-muted px-2 py-1 rounded">
-                            {getInvestmentTypeLabel(investment.investment_type)}
+                            {getInvestmentTypeLabel(investment.investment_type, investment.category)}
                           </span>
                         </td>
                         <td className="text-right p-2 text-xs text-muted-foreground">
