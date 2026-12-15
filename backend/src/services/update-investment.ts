@@ -74,7 +74,9 @@ export class UpdateInvestmentService {
   }: UpdateInvestmentServiceRequest): Promise<UpdateInvestmentServiceResponse> {
     const investmentExists = await this.investmentRepository.findById(investmentId)
 
-    if (!investmentExists) {
+    // Investimento de outro usuário: responde como inexistente, antes de
+    // gravar qualquer snapshot
+    if (!investmentExists || investmentExists.user_id !== userId) {
       throw new ResourceNotFoundError()
     }
 

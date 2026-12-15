@@ -2,6 +2,7 @@ import fastify from "fastify";
 import fastifyCookie from "@fastify/cookie";
 import fastifyCors from "@fastify/cors";
 import fastifyMultipart from "@fastify/multipart";
+import fastifyRateLimit from "@fastify/rate-limit";
 import { usersRoutes } from "./http/controllers/users/routes";
 import { financialDataRoutes } from "./http/controllers/financial-data/routes";
 import { transactionsRoutes } from "./http/controllers/transactions/routes";
@@ -21,7 +22,12 @@ import fastifyJwt from "@fastify/jwt";
 
 export const app = fastify({
   logger: env.NODE_ENV === "test" ? false : { level: "info" },
+  // Atrás do proxy do Render: o IP real do cliente vem no X-Forwarded-For
+  trustProxy: true,
 });
+
+// Limite só nas rotas marcadas (login/cadastro), contra tentativa de senha
+app.register(fastifyRateLimit, { global: false });
 
 app.register(fastifyCors, {
   origin:

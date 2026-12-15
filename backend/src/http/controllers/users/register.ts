@@ -4,6 +4,7 @@ import { UserAlreadyExistsError } from "@/services/errors/user-already-exists-er
 import { makeRegisterService } from "@/services/factories/make-register-service"
 import { issueAuthTokens } from "@/http/utils/issue-auth-tokens"
 import { PrismaRefreshTokensRepository } from "@/repositories/prisma/prisma-refresh-tokens-repository"
+import { isEmailAllowed } from "@/http/utils/allowed-emails"
 
 export async function register(request: FastifyRequest, reply: FastifyReply) {
   const registerBodySchema = z.object({
@@ -13,6 +14,10 @@ export async function register(request: FastifyRequest, reply: FastifyReply) {
   })
 
   const { name, email, password } = registerBodySchema.parse(request.body)
+
+  if (!isEmailAllowed(email)) {
+    return reply.status(403).send({ message: "Cadastro fechado. Este app é de uso privado." })
+  }
 
   try {
     const registerService = makeRegisterService()
