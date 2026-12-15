@@ -1,3 +1,4 @@
+import { ChartSkeleton } from "@/components/LoadingSkeletons";
 import { useMemo } from "react";
 import {
   CartesianGrid,
@@ -109,9 +110,7 @@ export function CdiComparisonChart({ filter }: CdiComparisonChartProps) {
         {query.isError ? (
           <QueryError onRetry={() => query.refetch()} />
         ) : query.isLoading ? (
-          <div className="flex items-center justify-center h-72 text-muted-foreground">
-            Carregando série do CDI...
-          </div>
+          <ChartSkeleton />
         ) : series.length < 2 || !summary ? (
           <div className="flex items-center justify-center h-72 text-center text-muted-foreground">
             Sem dados suficientes para comparar. Registre a data de aplicação e

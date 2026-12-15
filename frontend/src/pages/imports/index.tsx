@@ -1,3 +1,4 @@
+import { ListSkeleton } from "@/components/LoadingSkeletons";
 import { isUnitPricedType } from "@/lib/investment-types";
 import React, { useEffect, useState, useRef } from "react";
 import {
@@ -527,6 +528,8 @@ const ImportsPage = () => {
       <div className="grid gap-4">
         {importsQuery.isError ? (
           <QueryError onRetry={() => importsQuery.refetch()} />
+        ) : importsQuery.isPending ? (
+          <ListSkeleton rows={3} />
         ) : imports.length === 0 ? (
           <Card>
             <CardContent className="flex flex-col items-center justify-center py-12">

@@ -1,3 +1,4 @@
+import { ListSkeleton } from "@/components/LoadingSkeletons";
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -126,6 +127,7 @@ const IncomesPage = () => {
   const {
     data: incomes = [],
     isError,
+    isPending,
     refetch,
   } = useQuery({
     queryKey: queryKeys.incomes(monthKey, selectedYear),
@@ -464,7 +466,9 @@ const IncomesPage = () => {
 
       {!isError && (
       <div className="grid gap-4">
-        {incomes.length === 0 ? (
+        {isPending ? (
+          <ListSkeleton />
+        ) : incomes.length === 0 ? (
           <Card>
             <CardContent className="flex flex-col items-center justify-center py-12">
               <ArrowDownLeft className="h-12 w-12 text-muted-foreground mb-4" />

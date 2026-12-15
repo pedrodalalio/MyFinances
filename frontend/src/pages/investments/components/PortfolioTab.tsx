@@ -1,3 +1,4 @@
+import { ChartSkeleton, ListSkeleton, StatCardsSkeleton } from "@/components/LoadingSkeletons";
 import { useState } from "react";
 import { Plus, TrendingUp } from "lucide-react";
 
@@ -70,6 +71,16 @@ export function PortfolioTab({
 
   if (portfolioQuery.isError) {
     return <QueryError onRetry={() => portfolioQuery.refetch()} />;
+  }
+
+  if (portfolioQuery.isPending) {
+    return (
+      <div className="space-y-4">
+        <StatCardsSkeleton />
+        <ChartSkeleton />
+        <ListSkeleton rows={3} />
+      </div>
+    );
   }
 
   return (

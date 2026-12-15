@@ -1,3 +1,4 @@
+import { ListSkeleton } from "@/components/LoadingSkeletons";
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -174,6 +175,7 @@ const CardsPage = () => {
   const {
     data: purchases = [],
     isError,
+    isPending,
     refetch,
   } = useQuery({
     queryKey: queryKeys.creditCardPurchases,
@@ -726,6 +728,8 @@ const CardsPage = () => {
 
       {isError ? (
         <QueryError onRetry={() => refetch()} />
+      ) : isPending ? (
+        <ListSkeleton />
       ) : purchases.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12">

@@ -1,3 +1,4 @@
+import { RowsSkeleton } from "@/components/LoadingSkeletons";
 import { useMemo, useRef, useState } from "react";
 import { FileDown, Loader2, RefreshCw, Save, Upload } from "lucide-react";
 
@@ -188,12 +189,7 @@ export function YieldsTab() {
         </CardHeader>
         <CardContent>
           {loadingYields ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-              <span className="ml-2 text-muted-foreground">
-                Carregando investimentos...
-              </span>
-            </div>
+            <RowsSkeleton rows={5} />
           ) : sortedYieldInvestments.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               Nenhum investimento ativo encontrado.

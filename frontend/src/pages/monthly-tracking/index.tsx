@@ -1,3 +1,4 @@
+import { RowsSkeleton } from "@/components/LoadingSkeletons";
 import { getInvestmentTypeLabel as getTypeLabel } from "@/lib/investment-types";
 import { useEffect, useState } from "react";
 import {
@@ -440,9 +441,7 @@ const MonthlyTrackingPage = () => {
               {/* Lista de gastos */}
               <div className="space-y-3">
                 {loading ? (
-                  <div className="flex items-center justify-center py-8">
-                    <p>Carregando gastos...</p>
-                  </div>
+                  <RowsSkeleton />
                 ) : expensesData.expenses.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-8">
                     <Calendar className="h-12 w-12 text-muted-foreground mb-4" />
@@ -568,9 +567,7 @@ const MonthlyTrackingPage = () => {
               {/* Lista de gastos */}
               <div className="space-y-3">
                 {loadingCashExpenses ? (
-                  <div className="flex items-center justify-center py-8">
-                    <p>Carregando gastos...</p>
-                  </div>
+                  <RowsSkeleton />
                 ) : cashExpensesData.expenses.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-8">
                     <Receipt className="h-12 w-12 text-muted-foreground mb-4" />
@@ -658,9 +655,7 @@ const MonthlyTrackingPage = () => {
 
               <div className="space-y-3">
                 {loadingIncomes ? (
-                  <div className="flex items-center justify-center py-8">
-                    <p>Carregando entradas...</p>
-                  </div>
+                  <RowsSkeleton />
                 ) : incomesData.incomes.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-8">
                     <ArrowDownLeft className="h-12 w-12 text-muted-foreground mb-4" />
@@ -781,9 +776,7 @@ const MonthlyTrackingPage = () => {
               {/* Lista de investimentos */}
               <div className="space-y-3">
                 {loadingInvestments ? (
-                  <div className="flex items-center justify-center py-8">
-                    <p>Carregando investimentos...</p>
-                  </div>
+                  <RowsSkeleton />
                 ) : investmentsData.investments.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-8">
                     <TrendingUp className="h-12 w-12 text-muted-foreground mb-4" />

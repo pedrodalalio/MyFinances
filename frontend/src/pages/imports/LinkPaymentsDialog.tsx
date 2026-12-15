@@ -1,3 +1,4 @@
+import { RowsSkeleton } from "@/components/LoadingSkeletons";
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -146,9 +147,7 @@ export function LinkPaymentsDialog({
 
         <div className="space-y-3">
           {loading ? (
-            <p className="text-sm text-muted-foreground py-4 text-center">
-              Carregando gastos fixos…
-            </p>
+            <RowsSkeleton />
           ) : options.length === 0 ? (
             <p className="text-sm text-muted-foreground py-4 text-center">
               Nenhum gasto fixo em aberto neste mês.

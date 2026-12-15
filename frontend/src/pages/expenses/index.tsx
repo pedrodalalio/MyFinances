@@ -1,3 +1,4 @@
+import { ListSkeleton } from "@/components/LoadingSkeletons";
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -772,6 +773,8 @@ const ExpensesPage = () => {
       <div className="grid gap-4">
         {isError ? (
           <QueryError onRetry={retry} />
+        ) : expensesQuery.isPending ? (
+          <ListSkeleton />
         ) : expenses.length === 0 ? (
           <Card>
             <CardContent className="flex flex-col items-center justify-center py-12">
