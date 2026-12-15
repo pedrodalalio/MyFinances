@@ -6,7 +6,10 @@ import { dateOnlyUTC } from "@/utils/date"
 
 export async function parsePDF(buffer: Buffer): Promise<ParsedTransaction[]> {
   const data = await pdf(buffer)
-  return parsePagBankStatement(data.text)
+  // Cada banco tem um layout; tenta os conhecidos até um reconhecer
+  const pagBank = parsePagBankStatement(data.text)
+  if (pagBank.length > 0) return pagBank
+  return parseItauStatement(data.text)
 }
 
 /**
@@ -69,4 +72,99 @@ export function parsePagBankStatement(text: string): ParsedTransaction[] {
   }
 
   return transactions
+}
+
+// Tipos de lançamento do Itaú. No texto extraído o tipo vem colado no nome
+// ("PIX ENVIADOFULANO"); a lista permite separar em "PIX ENVIADO - FULANO".
+// Os mais longos primeiro, para "PAGAMENTO DE PIX QR CODE" ganhar de "PIX".
+const ITAU_ENTRY_TYPES = [
+  "PAGAMENTO DE PIX QR CODE",
+  "PAGAMENTO DE BOLETO",
+  "PAGAMENTO DE CONTA",
+  "PIX ENVIADO",
+  "PIX RECEBIDO",
+  "PIX DEVOLVIDO",
+  "PIX AGENDADO",
+  "TED ENVIADA",
+  "TED RECEBIDA",
+  "TRANSFERENCIA",
+  "TRANSFERÊNCIA",
+  "RENDIMENTOS",
+  "ENTRADA",
+  "SAÍDA",
+  "SAIDA",
+  "SALÁRIO",
+  "SALARIO",
+].sort((a, b) => b.length - a.length)
+
+const ITAU_DATE_LINE = /^(\d{2})\/(\d{2})\/(\d{4})$/
+const ITAU_AMOUNT_LINE = /^(-)?([\d.]+,\d{2})$/
+
+/**
+ * Parser do extrato de conta corrente do Itaú (PDF do app/site). O pdf-parse
+ * quebra cada lançamento em linhas soltas:
+ *   "14/12/2026"                 ← data
+ *   "PAGAMENTO DE PIX QR"        ← tipo + descrição (uma ou mais linhas)
+ *   "CODE"
+ *   "MC DONALD'S"
+ *   "-87,60"                     ← valor (negativo = saída)
+ * A linha de saldo do dia é só data + valor, sem descrição, e é descartada.
+ * O cabeçalho da tabela se repete em cada página e é ignorado; a leitura para
+ * em "Posição consolidada", onde acabam os lançamentos.
+ */
+export function parseItauStatement(text: string): ParsedTransaction[] {
+  const transactions: ParsedTransaction[] = []
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+
+  const start = lines.findIndex((l) => /^Data\s*Lan[cç]amentos/i.test(l))
+  if (start === -1) return transactions
+
+  let current: { date: Date; parts: string[] } | null = null
+
+  for (const line of lines.slice(start + 1)) {
+    if (/^Posi[cç][aã]o consolidada/i.test(line)) break
+    if (/^Data\s*Lan[cç]amentos/i.test(line)) continue // cabeçalho repetido na página
+
+    const date = line.match(ITAU_DATE_LINE)
+    if (date) {
+      const [, dd, mm, yyyy] = date
+      current = { date: dateOnlyUTC(parseInt(yyyy), parseInt(mm), parseInt(dd)), parts: [] }
+      continue
+    }
+    if (!current) continue
+
+    const amount = line.match(ITAU_AMOUNT_LINE)
+    if (amount) {
+      // Sem descrição = saldo do dia
+      if (current.parts.length > 0) {
+        const value = parseBrazilianAmount(amount[2])
+        if (value !== 0) {
+          transactions.push({
+            date: current.date,
+            description: formatItauDescription(current.parts.join(" ")),
+            amount: value,
+            isCredit: !amount[1],
+          })
+        }
+      }
+      current = null
+      continue
+    }
+
+    current.parts.push(line)
+  }
+
+  return transactions
+}
+
+function formatItauDescription(raw: string): string {
+  const text = raw.replace(/\s+/g, " ").trim()
+  const upper = text.toUpperCase()
+  for (const type of ITAU_ENTRY_TYPES) {
+    if (upper.startsWith(type)) {
+      const rest = text.slice(type.length).trim()
+      return rest ? `${type} - ${rest}` : type
+    }
+  }
+  return text
 }
